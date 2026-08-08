@@ -1,0 +1,50 @@
+#!/bin/sh
+
+BASE=/opt/shairport-sync
+PIDFILE=/run/shairport-sync.pid
+
+is_running() {
+  [ -s "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null
+}
+
+case "${1:-}" in
+  start)
+    if is_running; then
+      exit 0
+    fi
+    rm -f "$PIDFILE"
+    "$BASE/shairport-sync" --log-to-syslog -c "$BASE/shairport-sync.conf" \
+      </dev/null >/dev/null 2>&1 &
+    pid=$!
+    echo "$pid" > "$PIDFILE"
+    sleep 1
+    if ! kill -0 "$pid" 2>/dev/null; then
+      rm -f "$PIDFILE"
+      "$BASE/switch-audio" release
+      exit 1
+    fi
+    ;;
+  stop)
+    if is_running; then
+      pid=$(cat "$PIDFILE")
+      kill "$pid"
+      count=0
+      while kill -0 "$pid" 2>/dev/null && [ "$count" -lt 5 ]; do
+        sleep 1
+        count=$((count + 1))
+      done
+    fi
+    rm -f "$PIDFILE"
+    "$BASE/switch-audio" release
+    ;;
+  restart)
+    "$0" stop
+    "$0" start
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart}" >&2
+    exit 2
+    ;;
+esac
+
+exit 0

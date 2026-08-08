@@ -1,0 +1,138 @@
+# AirPlay 1 on Raumfeld Connector 2
+
+> **This is a technical reference project, not a turnkey installer.**
+
+This repository documents a working integration of Shairport Sync 4.3.7 as a
+classic AirPlay 1 receiver on a Raumfeld Connector 2 while retaining the
+original Raumfeld renderer. It is intended for technically experienced users
+who can inspect shell scripts, cross-compile software and recover an embedded
+Linux device.
+
+No Shairport Sync executable, third-party source, Raumfeld firmware file or
+device-derived library is distributed here. You must obtain the upstream
+sources and build the executable yourself. See [BUILDING.md](BUILDING.md).
+
+## Verified target
+
+- Raumfeld Connector 2, TI AM33xx, ARMv7 hard-float
+- Raumfeld firmware 2.21.0
+- Linux 4.0.9, glibc 2.23, ALSA 1.1.2
+- analog CS4271 playback/capture at `hw:0,0`
+- digital AK4104 S/PDIF playback at `hw:0,1` (not used)
+- firmware-provided Avahi, D-Bus, ALSA and glibc
+
+The integration and playback sequence were verified on one physical Connector.
+Compatibility with other firmware releases or Raumfeld models is unknown.
+
+## Safety boundaries
+
+This is an unofficial modification and is not supplied or supported by
+Lautsprecher Teufel or Raumfeld. Use it at your own risk.
+
+- Do not flash or update firmware as part of this procedure.
+- **Never stop `/etc/init.d/S99master-process` to switch audio.** On the tested
+  firmware this caused the ALSA card to disappear until a full reboot.
+- Inspect every script and make an off-device copy of its backups first.
+- Keep SSH and AirPlay on a trusted LAN; do not expose either to the internet.
+- The service runs as root because it coordinates firmware D-Bus resources and
+  direct ALSA access.
+- A factory reset or firmware update may remove or invalidate the integration.
+
+## Design
+
+Shairport stays resident so the receiver remains discoverable, but opens
+`hw:0,0` only for active playback. The hooks in
+[`config/shairport-sync.conf`](config/shairport-sync.conf) invoke
+[`scripts/switch-audio`](scripts/switch-audio):
+
+1. Discover and validate the renderer's dynamic local UPnP endpoint.
+2. Send `LeaveStandby` and a generic AVTransport `Stop`.
+3. call the renderer's D-Bus `RevokeResources` method;
+4. wait until analog playback and capture close;
+5. clear the firmware's hidden mute and let Shairport open ALSA;
+6. call `GrantResources` when AirPlay pauses or ends.
+
+The UPnP port is deliberately discovered at runtime. It must not be hard-coded.
+See [docs/TECHNICAL.md](docs/TECHNICAL.md) for observations, failed approaches
+and limitations.
+
+## Build and stage
+
+Build Shairport Sync as described in [BUILDING.md](BUILDING.md), then create a
+local, ignored staging directory:
+
+```sh
+mkdir -p artifacts
+cp /path/to/built/shairport-sync artifacts/shairport-sync
+chmod 755 artifacts/shairport-sync
+```
+
+The installer intentionally aborts if `artifacts/shairport-sync` is absent.
+
+## Install
+
+Before writing anything, perform the read-only baseline checks in
+[docs/RECOVERY.md](docs/RECOVERY.md). Then copy the repository plus your local
+binary to the Connector. Recent OpenSSH clients may need legacy SCP mode for
+the old Dropbear server:
+
+```sh
+scp -O -r airplay-on-raumfeld root@CONNECTOR_ADDRESS:/tmp/
+ssh root@CONNECTOR_ADDRESS
+cd /tmp/airplay-on-raumfeld
+sh scripts/install.sh
+```
+
+The installer checks the target, asks for confirmation, creates a timestamped
+TAR backup under `/opt/airplay-backups`, installs under
+`/opt/shairport-sync`, installs `/etc/init.d/S99shairport-sync`, and starts
+only Shairport. It never stops `S99master-process` and does not reboot.
+
+## Verify
+
+```sh
+cd /tmp/airplay-on-raumfeld
+sh scripts/diagnose.sh
+```
+
+Then test:
+
+1. Start a source in the Raumfeld app.
+2. Start AirPlay; the previous source should visibly stop and AirPlay play.
+3. Pause AirPlay without disconnecting.
+4. Start a Raumfeld source; it should play.
+5. Resume AirPlay; it should take over again.
+
+Diagnostic output can contain host-specific information. Review it before
+publishing. Runtime switch messages are available through
+`logread | grep shairport-switch`.
+
+## Configuration
+
+The tested configuration uses `hw:0,0`, 44.1 kHz, `S32_LE`, basic
+interpolation, external Avahi and a 30 dB software volume range. AirPlay at
+approximately 50% was subjectively comparable to a Raumfeld stream at 80% on
+the test setup. Recalibrate carefully for your amplifier and speakers.
+
+## Uninstall
+
+```sh
+cd /tmp/airplay-on-raumfeld
+sh scripts/uninstall.sh
+```
+
+The uninstaller asks for confirmation, backs up the installed integration,
+stops only Shairport, removes its files and grants resources back to the
+renderer. See [docs/RECOVERY.md](docs/RECOVERY.md).
+
+## Scope and contribution
+
+The repository preserves a tested proof of concept, not a supported appliance
+distribution. Useful follow-on work includes reproducing the build with a
+documented public glibc-2.23 sysroot, testing additional firmware versions,
+and making endpoint discovery more resilient without changing the renderer's
+supervision model.
+
+The root MIT license applies only to this repository's original integration
+scripts and documentation. It does not relicense any third-party project.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

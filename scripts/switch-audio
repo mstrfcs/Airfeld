@@ -1,0 +1,120 @@
+#!/bin/sh
+set -u
+
+DEST=com.raumfeld.consumer.Renderer
+PATHNAME=/com/raumfeld/consumer/Renderer
+INTERFACE=com.raumfeld.consumer
+LOCK=/run/shairport-sync-resource.lock
+
+dbus_call() {
+  dbus-send --system --type=method_call --print-reply --reply-timeout=5000 \
+    --dest="$DEST" "$PATHNAME" "$INTERFACE.$1"
+}
+
+renderer_endpoint_is_valid() {
+  curl -fsS --connect-timeout 1 --max-time 2 \
+    "$1/avtransport.xml" 2>/dev/null | grep -q '<name>LeaveStandby</name>'
+}
+
+find_renderer_endpoint() {
+  renderer_ip=$(hostname -i 2>/dev/null | awk '{print $1}')
+  [ -n "$renderer_ip" ] || return 1
+
+  endpoint=$(logread 2>/dev/null | sed -n \
+    's#.*renderer: Publisher: adding upnp-device \(http:[^/]*\)/.*#\1#p' | tail -n 1)
+  if [ -n "$endpoint" ] && renderer_endpoint_is_valid "$endpoint"; then
+    echo "$endpoint"
+    return 0
+  fi
+
+  for port in $(netstat -lnt 2>/dev/null | awk -v ip="$renderer_ip" \
+    '$4 ~ ("^" ip ":[0-9]+$") { address=$4; sub(/^.*:/, "", address); print address }'); do
+    endpoint="http://$renderer_ip:$port"
+    if renderer_endpoint_is_valid "$endpoint"; then
+      echo "$endpoint"
+      return 0
+    fi
+  done
+  return 1
+}
+
+renderer_action() {
+  action=$1
+  endpoint=$2
+  payload="<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:$action xmlns:u=\"urn:schemas-upnp-org:service:AVTransport:1\"><InstanceID>0</InstanceID></u:$action></s:Body></s:Envelope>"
+
+  curl -fsS --connect-timeout 2 --max-time 5 \
+    -H 'Content-Type: text/xml; charset="utf-8"' \
+    -H "SOAPACTION: \"urn:schemas-upnp-org:service:AVTransport:1#$action\"" \
+    --data-binary "$payload" "$endpoint/AVTransport/ctrl" >/dev/null 2>&1
+}
+
+pcm_is_closed() {
+  [ "$(cat /proc/asound/card0/pcm0p/sub0/status 2>/dev/null)" = "closed" ] &&
+  [ "$(cat /proc/asound/card0/pcm0c/sub0/status 2>/dev/null)" = "closed" ]
+}
+
+disable_hidden_mute() {
+  dbus-send --system --type=method_call --print-reply --reply-timeout=5000 \
+    --dest=com.raumfeld.hardwared /com/raumfeld/hardwared \
+    com.raumfeld.hardwared.SetProperty \
+    string:hidden-mute string:false >/dev/null 2>&1 || return 1
+
+  dbus-send --system --type=method_call --print-reply --reply-timeout=3000 \
+    --dest=com.raumfeld.hardwared /com/raumfeld/hardwared \
+    org.freedesktop.DBus.Properties.Get \
+    string:com.raumfeld.hardwared string:HiddenMute 2>/dev/null | grep -q 'uint32 0'
+}
+
+case "${1:-}" in
+  acquire)
+    if ! mkdir "$LOCK" 2>/dev/null; then
+      logger -t shairport-switch "audio resources already acquired"
+      exit 0
+    fi
+    endpoint=$(find_renderer_endpoint 2>/dev/null || true)
+    if [ -n "$endpoint" ] && renderer_action LeaveStandby "$endpoint"; then
+      logger -t shairport-switch "woke renderer from standby via $endpoint"
+    else
+      logger -t shairport-switch "renderer standby wake unavailable; continuing with audio takeover"
+    fi
+    if [ -n "$endpoint" ] && renderer_action Stop "$endpoint"; then
+      logger -t shairport-switch "stopped active renderer playback"
+    else
+      logger -t shairport-switch "renderer stop unavailable; continuing with audio takeover"
+    fi
+    if ! dbus_call RevokeResources >/dev/null 2>&1; then
+      rmdir "$LOCK" 2>/dev/null || true
+      logger -t shairport-switch "could not revoke renderer resources"
+      exit 1
+    fi
+    count=0
+    while [ "$count" -lt 25 ]; do
+      if pcm_is_closed; then
+        if ! disable_hidden_mute; then
+          dbus_call GrantResources >/dev/null 2>&1 || true
+          rmdir "$LOCK" 2>/dev/null || true
+          logger -t shairport-switch "could not clear hidden mute; rolled back"
+          exit 1
+        fi
+        logger -t shairport-switch "renderer released hw:0,0"
+        exit 0
+      fi
+      count=$((count + 1))
+      sleep 0.2
+    done
+    dbus_call GrantResources >/dev/null 2>&1 || true
+    rmdir "$LOCK" 2>/dev/null || true
+    logger -t shairport-switch "timeout waiting for renderer; rolled back"
+    exit 1
+    ;;
+  release)
+    dbus_call GrantResources >/dev/null 2>&1 || true
+    rmdir "$LOCK" 2>/dev/null || true
+    logger -t shairport-switch "returned audio resources to renderer"
+    ;;
+  *)
+    echo "Usage: $0 {acquire|release}" >&2
+    exit 2
+    ;;
+esac
