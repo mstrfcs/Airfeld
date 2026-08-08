@@ -1,5 +1,15 @@
 # AirPlay 1 on Raumfeld Connector 2
 
+## Preface
+I've had an old Raumfeld Connector 2 laying around unused for a while. While it's been a great device back in the days, today it lacks when it comes to available streaming services. Specifically Apple Music isn't available, neither is my preferred podcatcher Pocket Casts. Also, Gen 2 doesn't support Bluetooth and only offers Chromecast as an alternative, which I don't find as convenient as Airplay.
+
+From toying around with an old rPi I new that Airplay through Shairport works on "not so powerful" hardware. I also knew that Connector 2 runs on Linux and suspected it may be possible to install Shairplay on it. What I didn't (and still don't) know is how to code.
+With the recent news of AI's abilities when it comes to finding its ways into other people's computer systems, I figured it's worth a shot employing Codex to find a way to have Raumfeld run some variant of Airplay.
+
+This is the result of my endevors. The implementation works mostly fine with some kinks here and there needed to be ironed out future releases.
+Have fun!
+
+
 > **This is a technical reference project, not a turnkey installer.**
 
 This repository documents a working integration of Shairport Sync 4.3.7 as a
