@@ -21,6 +21,8 @@ No Shairport Sync executable, third-party source, Raumfeld firmware file or
 device-derived library is distributed here. You must obtain the upstream
 sources and build the executable yourself. See [BUILDING.md](BUILDING.md).
 
+Importantly, you'll also need SSH access to your Raumfeld device. While I've tested it on a Connector Gen 2, I suspect it'll work other Raumfelds as well.
+
 ## Verified target
 
 - Raumfeld Connector 2, TI AM33xx, ARMv7 hard-float
