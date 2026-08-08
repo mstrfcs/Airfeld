@@ -1,0 +1,32 @@
+# Locally built or supplied binaries
+/artifacts/
+/work/
+
+# Build products
+*.o
+*.a
+*.so
+*.so.*
+*.elf
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+
+# Logs, editor and OS files
+*.log
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Credentials and local connection data
+*.pem
+*.key
+*_known_hosts
+known_hosts
+.env
+.env.*
