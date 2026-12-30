@@ -6,8 +6,11 @@ terms. Nothing here relicenses them.
 
 Specifically, the project license covers `.gitattributes`, `.gitignore`, the
 root Markdown documentation, and the original files under `build/`, `config/`,
-`docs/`, `init/` and `scripts/`. Those files describe or integrate third-party
-interfaces but contain no copied third-party source code. If a future
+`docs/`, `init/`, `scripts/` and `alternatives/`, except `build/patches/`. Those
+files describe or integrate third-party interfaces but contain no copied
+third-party source code. The Shairport Sync patch includes a few unchanged
+upstream context lines and is distributed under the upstream license in
+[build/patches/LICENSE](build/patches/LICENSE). If a future
 contributor adds third-party material, that material must be identified and
 kept under its own applicable license rather than assumed to be MIT-licensed.
 
@@ -15,12 +18,13 @@ kept under its own applicable license rather than assumed to be MIT-licensed.
 
 **No third-party executable, library, source tree, firmware component, sysroot,
 object file or generated third-party artifact is redistributed in this
-repository.** Upstream license texts are linked rather than copied because no
-corresponding third-party content is included.
+repository.** Apart from the context lines in the Shairport Sync patch, no
+third-party content is included, so other upstream license texts are linked
+rather than copied.
 
 | Project | Version | License identified at that version | Use | Redistributed here | Official source |
 |---|---:|---|---|---|---|
-| Shairport Sync | 4.3.7 | Multiple permissive notices: principal Shairport/Shairport Sync code uses the MIT-style license recorded in upstream `LICENSES`; bundled files retain individual notices | Built into the required executable | No; user must obtain/build | [release 4.3.7](https://github.com/mikebrady/shairport-sync/releases/tag/4.3.7) |
+| Shairport Sync | 4.3.7 | Multiple permissive notices: principal Shairport/Shairport Sync code uses the MIT-style license recorded in upstream `LICENSES`; bundled files retain individual notices | Built into the required executable | Patch context lines only; user must obtain/build | [release 4.3.7](https://github.com/mikebrady/shairport-sync/releases/tag/4.3.7) |
 | OpenSSL | 1.1.1w | Dual OpenSSL License and Original SSLeay License | Statically linked by the recorded build | No; user must obtain/build | [release OpenSSL_1_1_1w](https://github.com/openssl/openssl/releases/tag/OpenSSL_1_1_1w) |
 | libconfig | 1.7.3 | GNU LGPL v2.1 or later, as stated by upstream | Statically linked by the recorded build | No; user must obtain/build | [release v1.7.3](https://github.com/hyperrealm/libconfig/releases/tag/v1.7.3) |
 | popt | 1.19 | MIT-style license in upstream `COPYING` | Statically linked by the recorded build | No; user must obtain/build | [release popt-1.19-release](https://github.com/rpm-software-management/popt/releases/tag/popt-1.19-release) |
@@ -38,7 +42,8 @@ the integration scripts but are neither linked nor redistributed.
 
 ## Redistributed with this repository
 
-None of the third-party components listed above.
+Only the upstream context lines contained in
+`build/patches/shairport-sync-4.3.7-dacp-env.patch`; see its license file.
 
 ## Must be obtained or built separately
 

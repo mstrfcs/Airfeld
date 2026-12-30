@@ -19,7 +19,7 @@ case "$(uname -m)" in
 esac
 
 for command_name in awk cat cp curl dbus-send grep hostname logger mkdir \
-  netstat od pidof rm rmdir sed sleep tail tar tr; do
+  netstat od pidof rm rmdir sed sleep tail tar tr usleep; do
   command -v "$command_name" >/dev/null 2>&1 || fail "missing required command: $command_name"
 done
 

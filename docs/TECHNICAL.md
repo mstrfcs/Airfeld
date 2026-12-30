@@ -19,18 +19,18 @@ behaviour was not sufficiently safe. Instead, `switch-audio` uses the
 firmware's renderer D-Bus interface:
 
 - `com.raumfeld.consumer.RevokeResources`
-- `com.raumfeld.consumer.GrantResources`
+- `com.raumfeld.consumer.GrantResources` (no longer used; it blocks standby,
+  see KI-001)
 
 Before revocation it discovers the local renderer HTTP endpoint, validates its
-`avtransport.xml`, invokes AVTransport `LeaveStandby`, then invokes generic
+`avtransport.xml`, sets `hardwared` to active, then invokes generic
 `Stop`. This makes the Raumfeld app visibly stop the active source rather than
 leaving it logically playing while inaudible. The endpoint port changes across
 starts and must not be fixed in configuration.
 
 The script waits for both `/proc/asound/card0/pcm0p/sub0/status` and
 `pcm0c/sub0/status` to become `closed`. It then clears the firmware property
-`hidden-mute`. Every failed takeover path grants renderer resources again and
-removes the lock directory.
+`hidden-mute`. Every failed takeover path removes the lock directory.
 
 Shairport's playback hooks, rather than client connection state, govern the
 switch. Thus a connected but paused AirPlay client does not monopolise ALSA.

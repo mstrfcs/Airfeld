@@ -21,6 +21,22 @@ for process_name in master-process renderer shairport-sync; do
   pidof "$process_name" 2>/dev/null || echo "not running"
 done
 
+echo "=== Power state (0 manual standby, 1 automatic standby, 2 active) ==="
+dbus-send --system --type=method_call --print-reply --reply-timeout=3000 \
+  --dest=com.raumfeld.hardwared /com/raumfeld/hardwared \
+  org.freedesktop.DBus.Properties.Get \
+  string:com.raumfeld.hardwared string:PowerState 2>/dev/null || true
+grep snd_soc_s800 /proc/modules || echo "sound driver not loaded"
+for fd in /proc/[0-9]*/fd/*; do
+  case "$(readlink "$fd" 2>/dev/null)" in
+    /dev/snd/*) pid=${fd#/proc/}; pid=${pid%%/*}
+      echo "$(cat "/proc/$pid/comm" 2>/dev/null) ($pid): $(readlink "$fd")" ;;
+  esac
+done
+
+echo "=== Standby and resource log ==="
+logread 2>/dev/null | grep -E "PowerStateHandler|ResourceLock|remove module|setPowerState" | tail -n 30 || true
+
 echo "=== Shairport PID and lock ==="
 cat /run/shairport-sync.pid 2>/dev/null || echo "no PID file"
 if [ -d /run/shairport-sync-resource.lock ]; then

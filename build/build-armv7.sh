@@ -76,6 +76,10 @@ fi
 
 echo "== Shairport Sync 4.3.7: classic AirPlay 1 =="
 cd "$SRC/shairport-sync-4.3.7"
+# Passes the sender's DACP ID and token to the session hooks (KI-008).
+if ! grep -q SHAIRPORT_DACP_ID rtsp.c; then
+  patch -p1 < "$ROOT/build/patches/shairport-sync-4.3.7-dacp-env.patch"
+fi
 autoreconf -fi
 rm -rf "$BUILD/shairport-sync"
 mkdir -p "$BUILD/shairport-sync"

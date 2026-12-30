@@ -1,5 +1,8 @@
 # Building Shairport Sync for the Connector 2
 
+For the developer-oriented clean-build procedure, failure catalogue and build
+record requirements, also read [docs/BUILD.md](docs/BUILD.md).
+
 This repository does not distribute a Shairport Sync executable. The following
 records the build that produced the executable verified on Raumfeld firmware
 2.21.0 and provides a reproducible starting point.
@@ -72,6 +75,14 @@ The result is `work/stage/shairport-sync`. Copy it locally to
 `artifacts/shairport-sync` only after verification. `artifacts/` is ignored by
 Git and must not be committed without performing your own complete license
 compliance analysis.
+
+### Build container used on 2026-12-14
+
+Ubuntu 16.04 provides a matching GCC 5.4 and glibc 2.23 cross toolchain, so no
+firmware sysroot is needed apart from `libasound.so.2` for linking. ALSA headers
+came from its `libasound2-dev`. popt's `configure.ac` needed its gettext version
+lowered from 0.19.8 to 0.19.7. To run the result on a PC, use a current
+`qemu-arm`; the version in Ubuntu 16.04 hangs during startup.
 
 ## Recorded configuration
 

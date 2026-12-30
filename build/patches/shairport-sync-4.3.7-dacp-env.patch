@@ -1,0 +1,27 @@
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -3466,6 +3466,14 @@
+ }
+ #endif
+ 
++// Airfeld: let the session hooks address the sender's remote control (DACP).
++static void export_to_hooks(const char *name, const char *value) {
++  if (value)
++    setenv(name, value, 1);
++  else
++    unsetenv(name);
++}
++
+ void handle_setup(rtsp_conn_info *conn, rtsp_message *req, rtsp_message *resp) {
+   debug(2, "Connection %d: SETUP", conn->connection_number);
+   resp->respcode = 451; // invalid arguments -- expect them
+@@ -3510,6 +3518,9 @@
+       }
+     }
+ 
++    export_to_hooks("SHAIRPORT_DACP_ID", conn->dacp_id);
++    export_to_hooks("SHAIRPORT_ACTIVE_REMOTE", conn->dacp_active_remote);
++
+     char *hdr = msg_get_header(req, "Transport");
+     if (hdr) {
+       char *p;

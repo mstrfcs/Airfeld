@@ -1,0 +1,321 @@
+#!/bin/sh
+set -u
+
+DEST=com.raumfeld.consumer.Renderer
+PATHNAME=/com/raumfeld/consumer/Renderer
+INTERFACE=com.raumfeld.consumer
+LOCK=/run/shairport-sync-resource.lock
+WATCH_PID=/run/shairport-sync-watch.pid
+INIT=/etc/init.d/S99shairport-sync
+
+# hardwared PowerState values
+MANUAL_STANDBY=0
+AUTO_STANDBY=1
+ACTIVE=2
+
+# hardwared's default automatic standby delay in seconds
+STANDBY_DELAY=300
+
+# Seconds a paused sender gets to end its stream before Shairport is restarted
+SENDER_STOP_TIMEOUT=10
+
+# Seconds in standby after which the receiver is announced anew
+REANNOUNCE_DELAY=300
+
+dbus_call() {
+  dbus-send --system --type=method_call --print-reply --reply-timeout=5000 \
+    --dest="$DEST" "$PATHNAME" "$INTERFACE.$1"
+}
+
+renderer_endpoint_is_valid() {
+  curl -fsS --connect-timeout 2 --max-time 3 \
+    "$1/avtransport.xml" 2>/dev/null | grep -q '<name>LeaveStandby</name>'
+}
+
+# The renderer's UPnP ports are dynamic. Map its sockets to listening ports via
+# /proc; reading the whole syslog or probing every open port takes seconds.
+find_renderer_endpoint() {
+  renderer_ip=$(hostname -i 2>/dev/null | awk '{print $1}')
+  renderer_pid=$(pidof renderer 2>/dev/null | awk '{print $1}')
+  [ -n "$renderer_ip" ] && [ -n "$renderer_pid" ] || return 1
+
+  inodes=$(ls -l "/proc/$renderer_pid/fd" 2>/dev/null |
+    sed -n 's/.*socket:\[\([0-9]*\)\].*/\1/p' | tr '\n' ' ')
+  for hex in $(awk -v list="$inodes" '
+    BEGIN { n = split(list, a, " "); for (i = 1; i <= n; i++) own[a[i]] = 1 }
+    $4 == "0A" && ($10 in own) { split($2, p, ":"); print p[2] }
+  ' /proc/net/tcp); do
+    endpoint="http://$renderer_ip:$((0x$hex))"
+    if renderer_endpoint_is_valid "$endpoint"; then
+      echo "$endpoint"
+      return 0
+    fi
+  done
+  return 1
+}
+
+renderer_action() {
+  action=$1
+  endpoint=$2
+  payload="<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:$action xmlns:u=\"urn:schemas-upnp-org:service:AVTransport:1\"><InstanceID>0</InstanceID></u:$action></s:Body></s:Envelope>"
+
+  curl -fsS --connect-timeout 2 --max-time 5 \
+    -H 'Content-Type: text/xml; charset="utf-8"' \
+    -H "SOAPACTION: \"urn:schemas-upnp-org:service:AVTransport:1#$action\"" \
+    --data-binary "$payload" "$endpoint/AVTransport/ctrl" >/dev/null 2>&1
+}
+
+# Takes the numeric value; hardwared rejects the state names.
+set_power_state() {
+  dbus-send --system --type=method_call --print-reply --reply-timeout=5000 \
+    --dest=com.raumfeld.hardwared /com/raumfeld/hardwared \
+    com.raumfeld.hardwared.SetProperty \
+    string:power-state "string:$1" >/dev/null 2>&1
+}
+
+# Prints 0, 1 or 2; prints nothing if hardwared cannot be read.
+get_power_state() {
+  dbus-send --system --type=method_call --print-reply --reply-timeout=3000 \
+    --dest=com.raumfeld.hardwared /com/raumfeld/hardwared \
+    org.freedesktop.DBus.Properties.Get \
+    string:com.raumfeld.hardwared string:PowerState 2>/dev/null |
+    sed -n 's/.*uint32 \([0-9][0-9]*\).*/\1/p'
+}
+
+in_standby() {
+  case "$(get_power_state)" in
+    "$MANUAL_STANDBY"|"$AUTO_STANDBY") return 0 ;;
+  esac
+  return 1
+}
+
+# Standby on this hardware means unloading the sound driver, which fails while
+# any process has a PCM open. hardwared ignores that failure and reports standby
+# anyway, so unload the driver here once Shairport has let go of the device.
+finish_standby() {
+  attempt=0
+  while [ "$attempt" -lt 10 ]; do
+    [ "$(get_power_state)" = "$MANUAL_STANDBY" ] || return 0
+    [ -e /proc/asound/card0 ] || break
+    /sbin/rmmod snd_soc_s800 2>/dev/null && break
+    attempt=$((attempt + 1))
+    usleep 500000
+  done
+  if [ -e /proc/asound/card0 ]; then
+    logger -t shairport-switch "standby incomplete; sound driver still loaded"
+    return 1
+  fi
+  logger -t shairport-switch "standby complete; sound driver unloaded"
+  # The button was pressed again while unloading: repeat the wake-up so that
+  # hardwared loads the driver again.
+  if [ "$(get_power_state)" = "$ACTIVE" ]; then
+    set_power_state "$MANUAL_STANDBY"
+    sleep 1
+    set_power_state "$ACTIVE"
+  fi
+}
+
+# hardwared cancels its idle timer when the renderer is revoked and does not
+# restart it, so provide automatic standby until anyone uses the PCM again.
+wait_for_auto_standby() {
+  idle=0
+  while [ "$(cat "$WATCH_PID" 2>/dev/null)" = "$$" ] && [ ! -d "$LOCK" ]; do
+    if ! pcm_is_closed || in_standby; then
+      return
+    fi
+    if [ "$idle" -ge "$STANDBY_DELAY" ]; then
+      logger -t shairport-switch "idle after AirPlay; entering automatic standby"
+      set_power_state "$AUTO_STANDBY"
+      "$INIT" restart
+      return
+    fi
+    sleep 5
+    idle=$((idle + 5))
+  done
+}
+
+# Prints ADDRESS:PORT of the sender's remote control service (DACP). The patched
+# Shairport Sync passes the sender's ID and token in the environment; both come
+# from the network, so accept only the expected characters.
+find_sender_remote() {
+  case "${SHAIRPORT_DACP_ID:-}" in ""|*[!0-9A-Fa-f]*) return 1 ;; esac
+  case "${SHAIRPORT_ACTIVE_REMOTE:-}" in ""|*[!0-9]*) return 1 ;; esac
+  avahi-browse -rtp _dacp._tcp 2>/dev/null | awk -F';' -v id="$SHAIRPORT_DACP_ID" '
+    function norm(x) { x = toupper(x); sub(/^0+/, "", x); return x }
+    $1 == "=" && $3 == "IPv4" && index($4, "iTunes_Ctrl_") == 1 &&
+    norm(substr($4, 13)) == norm(id) && $8 ~ /^[0-9.]+$/ && $9 ~ /^[0-9]+$/ {
+      print $8 ":" $9; exit
+    }'
+}
+
+# Without this the sender keeps showing playback after standby.
+# Succeeds only if the sender accepted the command.
+pause_sender() {
+  if [ -z "$1" ]; then
+    logger -t shairport-switch "sender has no remote control; not paused"
+    return 1
+  fi
+  code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 2 --max-time 3 \
+    -H "Active-Remote: $SHAIRPORT_ACTIVE_REMOTE" \
+    "http://$1/ctrl-int/1/pause" 2>/dev/null)
+  logger -t shairport-switch "pause sent to sender; HTTP status ${code:-none}"
+  case "$code" in 2??) return 0 ;; esac
+  return 1
+}
+
+# A paused sender normally ends the stream itself, which releases the lock and
+# lets it resume later. Restarting Shairport instead would break its connection.
+wait_for_sender_stop() {
+  waited=0
+  while [ -d "$LOCK" ] && [ "$waited" -lt "$SENDER_STOP_TIMEOUT" ]; do
+    [ "$(get_power_state)" = "$MANUAL_STANDBY" ] || return 1
+    sleep 1
+    waited=$((waited + 1))
+  done
+  [ ! -d "$LOCK" ] || return 1
+  logger -t shairport-switch "sender ended the stream after $waited s"
+}
+
+# After a long break an iPhone can keep the receiver selected without opening a
+# connection to it. Restarting Shairport withdraws and renews its announcement.
+# After a short break the sender can still resume, so wait before doing that.
+reannounce_after_break() {
+  idle=0
+  while [ "$idle" -lt "$REANNOUNCE_DELAY" ]; do
+    sleep 5
+    idle=$((idle + 5))
+    [ "$(cat "$WATCH_PID" 2>/dev/null)" = "$$" ] && [ ! -d "$LOCK" ] && in_standby || return 0
+  done
+  logger -t shairport-switch "long break; announcing the receiver anew"
+  "$INIT" restart
+}
+
+# Runs in the background while AirPlay owns the PCM. hardwared does not know
+# about Shairport and considers the device idle, so refresh its standby timer
+# and turn a button press (manual standby) into a real end of playback.
+watch_power_state() {
+  echo "$$" > "$WATCH_PID"
+  ticks=0
+  remote=
+  while [ -d "$LOCK" ] && [ "$(cat "$WATCH_PID" 2>/dev/null)" = "$$" ]; do
+    case "$(get_power_state)" in
+      "$MANUAL_STANDBY")
+        logger -t shairport-switch "standby requested; ending AirPlay playback"
+        if ! pause_sender "$remote" || ! wait_for_sender_stop; then
+          # Woken again in the meantime: keep the session.
+          if [ "$(get_power_state)" = "$ACTIVE" ]; then
+            continue
+          fi
+          "$INIT" restart
+          finish_standby
+          return
+        fi
+        finish_standby
+        reannounce_after_break
+        return
+        ;;
+      "$AUTO_STANDBY")
+        set_power_state "$ACTIVE"
+        ;;
+      "$ACTIVE")
+        [ $((ticks % 30)) -ne 0 ] || set_power_state "$ACTIVE"
+        ;;
+    esac
+    # Look the sender up early, so a button press does not have to wait for it.
+    if [ -z "$remote" ] && [ "$ticks" -lt 10 ]; then
+      remote=$(find_sender_remote)
+    fi
+    ticks=$((ticks + 1))
+    sleep 1
+  done
+  wait_for_auto_standby
+}
+
+# An idle renderer abandons the PCM with a one second delay timer in hardwared.
+# If it is revoked while that timer runs, expiry hands the PCM back to it.
+settle_renderer() {
+  sleep 2
+}
+
+pcm_is_closed() {
+  [ "$(cat /proc/asound/card0/pcm0p/sub0/status 2>/dev/null)" = "closed" ] &&
+  [ "$(cat /proc/asound/card0/pcm0c/sub0/status 2>/dev/null)" = "closed" ]
+}
+
+disable_hidden_mute() {
+  dbus-send --system --type=method_call --print-reply --reply-timeout=5000 \
+    --dest=com.raumfeld.hardwared /com/raumfeld/hardwared \
+    com.raumfeld.hardwared.SetProperty \
+    string:hidden-mute string:false >/dev/null 2>&1 || return 1
+
+  dbus-send --system --type=method_call --print-reply --reply-timeout=3000 \
+    --dest=com.raumfeld.hardwared /com/raumfeld/hardwared \
+    org.freedesktop.DBus.Properties.Get \
+    string:com.raumfeld.hardwared string:HiddenMute 2>/dev/null | grep -q 'uint32 0'
+}
+
+case "${1:-}" in
+  acquire)
+    if ! mkdir "$LOCK" 2>/dev/null; then
+      logger -t shairport-switch "audio resources already acquired"
+      exit 0
+    fi
+    if in_standby; then
+      if ! set_power_state "$ACTIVE"; then
+        logger -t shairport-switch "standby wake failed; continuing with audio takeover"
+      fi
+      # Waking makes the renderer open the PCM briefly to check its line-in.
+      count=0
+      while [ "$count" -lt 15 ] && { [ ! -e /proc/asound/card0 ] || pcm_is_closed; }; do
+        count=$((count + 1))
+        usleep 100000
+      done
+      settle_renderer
+    elif ! pcm_is_closed; then
+      # Make the Raumfeld app show the active source as stopped.
+      endpoint=$(find_renderer_endpoint 2>/dev/null || true)
+      if [ -n "$endpoint" ] && renderer_action Stop "$endpoint"; then
+        logger -t shairport-switch "stopped active renderer playback"
+        settle_renderer
+      fi
+    fi
+    if ! dbus_call RevokeResources >/dev/null 2>&1; then
+      rmdir "$LOCK" 2>/dev/null || true
+      logger -t shairport-switch "could not revoke renderer resources"
+      exit 1
+    fi
+    count=0
+    while [ "$count" -lt 50 ]; do
+      if pcm_is_closed && ! in_standby; then
+        if ! disable_hidden_mute; then
+          rmdir "$LOCK" 2>/dev/null || true
+          logger -t shairport-switch "could not clear hidden mute; rolled back"
+          exit 1
+        fi
+        logger -t shairport-switch "renderer released hw:0,0"
+        "$0" watch </dev/null >/dev/null 2>&1 &
+        exit 0
+      fi
+      count=$((count + 1))
+      usleep 100000
+    done
+    rmdir "$LOCK" 2>/dev/null || true
+    logger -t shairport-switch "timeout waiting for renderer; rolled back"
+    exit 1
+    ;;
+  release)
+    # Do not send GrantResources here. An unsolicited grant makes the renderer
+    # open and keep the PCM behind hardwared's back, which blocks standby. The
+    # renderer requests the resource itself when Raumfeld playback starts.
+    if rmdir "$LOCK" 2>/dev/null; then
+      logger -t shairport-switch "AirPlay released hw:0,0"
+    fi
+    ;;
+  watch)
+    watch_power_state
+    ;;
+  *)
+    echo "Usage: $0 {acquire|release|watch}" >&2
+    exit 2
+    ;;
+esac

@@ -32,12 +32,7 @@ fi
 
 rm -f "$INIT"
 rm -rf "$BASE"
-rm -f /run/shairport-sync.pid
+rm -f /run/shairport-sync.pid /run/shairport-sync-watch.pid
 rmdir /run/shairport-sync-resource.lock 2>/dev/null || true
-
-dbus-send --system --type=method_call --print-reply --reply-timeout=5000 \
-  --dest=com.raumfeld.consumer.Renderer \
-  /com/raumfeld/consumer/Renderer \
-  com.raumfeld.consumer.GrantResources >/dev/null 2>&1 || true
 
 echo "Shairport integration removed. S99master-process was not changed."
