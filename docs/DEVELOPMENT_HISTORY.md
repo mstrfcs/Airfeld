@@ -2,7 +2,7 @@
 
 ## Evidence limitation
 
-This working repository began with no commits and therefore has no Git history.
+The development before the first public upload in August 2026 has no Git history.
 The chronology below is reconstructed from the imported repository documents,
 current scripts, retained version choices and explicitly recorded test claims.
 It is not a commit-by-commit audit. No raw SSH transcript or device log is
@@ -69,6 +69,8 @@ termination:
 7. Both playback and capture closures were checked before Shairport opened ALSA.
 8. Clearing `hardwared`'s hidden mute fixed a silent-output case.
 9. Volume mapping was tuned to `-18.0` default and a 30 dB range.
+10. In December 2026, `hardwared` wake-up replaced `LeaveStandby`, the grant on
+    release was removed and a watcher was added for standby (KI-001, KI-008).
 
 The documented test cycle included AirPlay playback, renderer playback,
 TuneIn-to-AirPlay interruption, resource return on pause, playback after
@@ -86,6 +88,6 @@ sources and build locally. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.m
 
 The code represents a tested proof of concept according to retained project
 documentation. Shell syntax is checkable; hardware claims need a Connector.
-The present repository has no baseline commit, raw test artifacts or clean
-public-sysroot reproduction. The front-button/standby behaviour and the rare
-pause/resume gap remain open.
+The present repository has no raw test artifacts or clean public-sysroot
+reproduction. The standby fix is verified (KI-001); the iPhone test of AirPlay-off
+standby (KI-008) and the rare pause/resume gap (KI-002) remain open.

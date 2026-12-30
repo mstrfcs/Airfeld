@@ -42,8 +42,9 @@ contemporaneous commit evidence.
 ## D-005 — Cooperative resource hand-off
 
 - **Context:** Renderer and Shairport need exclusive analog PCM access.
-- **Decision:** UPnP stop/wake plus D-Bus revoke/grant, PCM closure polling,
-  hidden-mute clearing and an atomic lock directory.
+- **Decision:** UPnP stop, `hardwared` wake-up and D-Bus revoke, PCM closure
+  polling, hidden-mute clearing and an atomic lock directory. Release sends no
+  grant (KI-001).
 - **Consequences:** Preserves stock renderer and app-visible stop; depends on
   undocumented/device-specific interfaces and has best-effort branches.
 - **Revisit when:** A supported shared/mixing API or more robust firmware API is

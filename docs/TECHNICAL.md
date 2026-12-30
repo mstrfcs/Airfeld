@@ -56,7 +56,7 @@ It does not alter or stop `S99master-process`.
 - discovery and playback from AirPlay sources;
 - initial playback after automatic standby;
 - TuneIn/Raumfeld playback stopped by starting AirPlay;
-- renderer regains ALSA on AirPlay pause;
+- ALSA is free for the renderer after an AirPlay pause;
 - Raumfeld playback starts while the AirPlay sender remains connected/paused;
 - resuming AirPlay takes over again;
 - both services work after init startup.
@@ -64,8 +64,9 @@ It does not alter or stop `S99master-process`.
 ## Known limitations
 
 - Tested on only one Connector 2 with firmware 2.21.0.
-- Endpoint discovery depends on firmware log format or a local listening-port
-  scan followed by service-description validation.
+- Endpoint discovery maps the renderer's sockets to listening ports through
+  `/proc` and validates the service description. It depends on the process name
+  `renderer` and on that description.
 - A rapid pause/resume once found the endpoint temporarily unavailable. The
   takeover fallback still completed and audio played; no retry mechanism was
   added to the verified version.

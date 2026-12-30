@@ -6,8 +6,8 @@ This repository is a binary-free technical reference for running Shairport
 Sync 4.3.7 in classic AirPlay 1 mode on a Raumfeld Connector 2 while retaining
 the stock Raumfeld renderer. It is not a turnkey installer. The integration
 was documented as tested on one Connector 2 with firmware 2.21.0; the current
-checkout contains no device logs, test reports, binaries, sysroot or Git
-history that independently reproduces those tests.
+checkout contains no device logs, test reports, binaries or sysroot
+that independently reproduce those tests.
 
 Read [README.md](README.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) and
@@ -17,6 +17,10 @@ For a cold start without access to earlier chats, also read
 [docs/evidence/README.md](docs/evidence/README.md). It defines how a future
 device baseline must be collected, anonymized and classified. An empty or
 template-only evidence directory is not proof of a working device.
+
+To help a device owner install Airfeld, follow
+[docs/GUIDED_SETUP.md](docs/GUIDED_SETUP.md). Without working SSH access, stop
+and see [docs/SSH_ACCESS.md](docs/SSH_ACCESS.md).
 
 ## Architecture in brief
 

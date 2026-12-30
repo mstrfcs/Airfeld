@@ -14,6 +14,11 @@ local, ignored inputs/outputs and are not part of the repository.
 - **Safe changes/tests:** Update alongside architecture and known issues; check
   links and contradictions.
 
+### `CLAUDE.md`
+
+- **Purpose/caller:** Loads `AGENTS.md` in Claude Code and points to the guided
+  setup. Keep rules in `AGENTS.md`, not here.
+
 ### `.gitattributes`, `.gitignore`
 
 - **Purpose/caller:** Git line-ending policy and exclusion of local build,
@@ -42,7 +47,7 @@ local, ignored inputs/outputs and are not part of the repository.
 
 ### `docs/*.md`
 
-- **Purpose:** Architecture, history, build, installation, operations, testing,
+- **Purpose:** Guided setup, SSH access, architecture, history, build, installation, operations, testing,
   recovery, known issues, decisions and this index.
 - **Inputs/outputs:** Repository evidence and recorded observations; no runtime
   side effects.
@@ -114,13 +119,13 @@ local, ignored inputs/outputs and are not part of the repository.
 ### `scripts/uninstall.sh`
 
 - **Purpose/caller:** Interactive complete integration removal by root.
-- **Inputs:** Installed paths, user confirmation, D-Bus availability.
-- **Outputs:** Dated pre-uninstall TAR and stock-only filesystem state.
+- **Inputs:** Installed paths, user confirmation.
+- **Outputs:** Dated pre-uninstall TAR, kept in `/opt/airplay-backups`; the
+  integration files are removed.
 - **Side effects:** Stops Shairport; recursively removes only fixed `BASE`;
-  attempts renderer resource grant.
-- **Dependencies:** `tar`, filesystem tools, Shairport init/switch script,
-  `dbus-send`.
-- **Failure:** `set -eu`; best-effort stop/grant may hide resource issues.
+  removes the resource lock.
+- **Dependencies:** `tar`, filesystem tools, Shairport init/switch script.
+- **Failure:** `set -eu`; best-effort stop/release may hide resource issues.
 - **Safe changes:** Keep exact fixed targets and backup first; never broaden `rm`.
 - **Tests:** Mock path test, physical uninstall, stock playback and reboot.
 

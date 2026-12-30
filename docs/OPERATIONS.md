@@ -54,7 +54,8 @@ addresses and runtime metadata; sanitize before sharing.
 | `could not revoke` | D-Bus renderer interface failed; acquire removed the lock. |
 | `timeout waiting for renderer` | PCM remained open; script attempted rollback. Inspect PCM status and renderer. |
 | `could not clear hidden mute` | hardwared operation/verification failed; rollback attempted. |
-| `renderer stop unavailable` | UPnP endpoint unavailable; takeover continues, so inspect endpoint discovery. |
+| No `stopped active renderer playback` although Raumfeld was playing | The UPnP `Stop` failed or no endpoint was found. This is not logged separately; takeover continues. See KI-009. |
+| `standby incomplete` | The sound driver could not be unloaded; check which process still has a PCM open. |
 | PID file exists but PID is dead | Stale PID; use the Shairport init script only after approval. |
 | RAOP absent, process alive | Check Avahi and Shairport syslog/config; avoid restarting stock services. |
 

@@ -29,7 +29,7 @@ inputs; see [BUILD.md](BUILD.md).
 | Case | Preconditions and steps | Expected result | Reset/notes |
 |---|---|---|---|
 | AirPlay discovery | Services running; browse `_raop._tcp` and inspect sender list | `Raumfeld Connector AirPlay` appears | Read-only |
-| Start from Raumfeld idle | Renderer idle; start low-volume AirPlay | Acquire succeeds, analog audio heard, Shairport owns playback | Pause; renderer regains resources |
+| Start from Raumfeld idle | Renderer idle; start low-volume AirPlay | Acquire succeeds, analog audio heard, Shairport owns playback | Pause; ALSA is free for the renderer |
 | Start from standby | Place device in observed standby; record LEDs/processes/ALSA; start AirPlay | `PowerState` becomes 2 and audio plays | This does not prove deep-standby semantics |
 | Button after AirPlay | Play and end AirPlay, press button | LEDs off, `/proc/asound/card0` gone, `PowerState` 0 | Press again to wake; check Raumfeld playback |
 | Button during AirPlay | Press button while AirPlay plays | Playback ends, then as above within about 15 s; LEDs may blink once | Receiver must reappear in the sender list |
@@ -48,7 +48,7 @@ inputs; see [BUILD.md](BUILD.md).
 | D-Bus failure | Prefer mock/static test; hardware injection only with recovery plan | Acquire aborts on revoke; release remains best effort | Not yet executed |
 | Avahi failure | Prefer isolated test system; do not stop firmware Avahi casually | Audio service not advertised; Shairport failure mode logged | Restart method is firmware-specific/open |
 | Full/read-only storage | Test installer in disposable filesystem/mock | Clear failure without partial unsafe install | Do not fill real UBIFS |
-| Deinstallation | Run approved uninstaller after verifying backup space | Shairport files/init removed, renderer granted resources | Re-run stock playback checks |
+| Deinstallation | Run approved uninstaller after verifying backup space | Shairport files/init removed, resource lock absent | Re-run stock playback checks |
 | Original-state recovery | Use inspected dated backup and documented plan | Original files restored with correct modes; stock operation works | Never blindly extract over `/` |
 
 ## Failure injection policy

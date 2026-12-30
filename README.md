@@ -25,7 +25,9 @@ No Shairport Sync executable, third-party source, Raumfeld firmware file or
 device-derived library is distributed here. You must obtain the upstream
 sources and build the executable yourself. See [BUILDING.md](BUILDING.md).
 
-Importantly, you'll also need SSH access to your Raumfeld device. While I've tested it on a Connector Gen 2, I suspect it'll work other Raumfelds as well.
+Importantly, you'll also need SSH access to your Raumfeld device; see [SSH access](docs/SSH_ACCESS.md). I've only tested it on a Connector Gen 2. Other Raumfeld devices are untested, and the installer stops if it doesn't find the Connector's sound card.
+
+Want an AI agent such as Claude to help? Point it to the [guided setup](docs/GUIDED_SETUP.md).
 
 ## Verified target
 
@@ -141,8 +143,7 @@ sh scripts/uninstall.sh
 ```
 
 The uninstaller asks for confirmation, backs up the installed integration,
-stops only Shairport, removes its files and grants resources back to the
-renderer. See [docs/RECOVERY.md](docs/RECOVERY.md).
+stops only Shairport and removes its files and the resource lock. See [docs/RECOVERY.md](docs/RECOVERY.md).
 
 ## Scope and contribution
 
@@ -165,6 +166,8 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Documentation map
 
+- [Guided setup with an AI agent](docs/GUIDED_SETUP.md)
+- [SSH access](docs/SSH_ACCESS.md)
 - [Agent and contributor rules](AGENTS.md)
 - [Architecture and session diagrams](docs/ARCHITECTURE.md)
 - [Development history and rejected paths](docs/DEVELOPMENT_HISTORY.md)

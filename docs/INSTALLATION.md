@@ -7,6 +7,7 @@ All commands in this document assume a technically experienced operator.
 
 - Confirm exact model and firmware. Only Connector 2 / firmware 2.21.0 is
   documented as tested.
+- Root SSH access must already work; see [SSH_ACCESS.md](SSH_ACCESS.md).
 - Keep the device on a trusted LAN. Do not expose SSH or RAOP externally.
 - Build and inspect `artifacts/shairport-sync` per [BUILD.md](BUILD.md).
 - Ensure sufficient writable storage and arrange off-device backup storage.
