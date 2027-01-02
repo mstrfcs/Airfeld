@@ -8,6 +8,17 @@ LOCK=/run/shairport-sync-resource.lock
 WATCH_PID=/run/shairport-sync-watch.pid
 INIT=/etc/init.d/S99shairport-sync
 
+# Shairport starts this script with its own sockets still open. Passed on to
+# the watcher and from there to the next Shairport, they pile up until no UDP
+# port is left.
+close_inherited_sockets() {
+  for fd in $(ls -l "/proc/$$/fd" 2>/dev/null |
+    sed -n 's/.* \([0-9][0-9]*\) -> socket:.*/\1/p'); do
+    [ "$fd" -le 2 ] || eval "exec $fd>&-"
+  done
+}
+close_inherited_sockets
+
 # hardwared PowerState values
 MANUAL_STANDBY=0
 AUTO_STANDBY=1

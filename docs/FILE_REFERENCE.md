@@ -146,7 +146,7 @@ local, ignored inputs/outputs and are not part of the repository.
 - **Inputs:** mode argument, local IP/logs/listeners, UPnP service description,
   D-Bus services, PCM status.
 - **Outputs:** syslog entries; exit status; resource ownership transition.
-- **Side effects:** Creates/removes `/run` lock, sends UPnP `Stop`, sets `hardwared` power state,
+- **Side effects:** Closes sockets inherited from Shairport (KI-010), creates/removes `/run` lock, sends UPnP `Stop`, sets `hardwared` power state,
   sends D-Bus revoke and clears hidden mute. Starts a background `watch`
   that pauses the sender and stops Shairport on standby and starts it on wake-up.
 - **Dependencies:** `dbus-send`, `curl`, `hostname`, `awk`, `sed`, `grep`,
