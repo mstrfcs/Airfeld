@@ -71,6 +71,8 @@ termination:
 9. Volume mapping was tuned to `-18.0` default and a 30 dB range.
 10. In December 2026, `hardwared` wake-up replaced `LeaveStandby`, the grant on
     release was removed and a watcher was added for standby (KI-001, KI-008).
+11. In January 2027, `switch-audio` began closing the sockets it inherits from
+    Shairport, which had used up the UDP ports over several standbys (KI-010).
 
 The documented test cycle included AirPlay playback, renderer playback,
 TuneIn-to-AirPlay interruption, resource return on pause, playback after

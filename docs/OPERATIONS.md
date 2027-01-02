@@ -56,6 +56,7 @@ addresses and runtime metadata; sanitize before sharing.
 | `could not clear hidden mute` | hardwared operation/verification failed; rollback attempted. |
 | No `stopped active renderer playback` although Raumfeld was playing | The UPnP `Stop` failed or no endpoint was found. This is not logged separately; takeover continues. See KI-009. |
 | `standby incomplete` | The sound driver could not be unloaded; check which process still has a PCM open. |
+| `Could not bind a UDP port`, Shairport exits | Ports 6001 to 6010 are occupied by inherited sockets; see KI-010. |
 | PID file exists but PID is dead | Stale PID; use the Shairport init script only after approval. |
 | RAOP absent, process alive | Check Avahi and Shairport syslog/config; avoid restarting stock services. |
 

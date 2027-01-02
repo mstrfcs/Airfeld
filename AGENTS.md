@@ -112,6 +112,7 @@ Build details are in [docs/BUILD.md](docs/BUILD.md), installation in
 ## Current open problems
 
 - KI-008: AirPlay-off standby awaits its iPhone test.
+- KI-010: the UDP port fix awaits a repeated standby test on the device.
 - KI-009: the Raumfeld app shows an interrupted stream as active.
 - Rapid pause/resume has one documented endpoint-discovery gap and no retry.
 - Raumfeld/app volume response may be delayed.

@@ -33,6 +33,7 @@ inputs; see [BUILD.md](BUILD.md).
 | Start from standby | Place device in observed standby; record LEDs/processes/ALSA; start AirPlay | `PowerState` becomes 2 and audio plays | This does not prove deep-standby semantics |
 | Button after AirPlay | Play and end AirPlay, press button | LEDs off, `/proc/asound/card0` gone, `PowerState` 0 | Press again to wake; check Raumfeld playback |
 | Button during AirPlay | Press button while AirPlay plays | Playback ends, then as above within about 15 s; LEDs may blink once | Receiver must reappear in the sender list |
+| Repeated standby | Without a reboot, four times: play AirPlay, enter standby, wake up. Then play again and list the sockets of `switch-audio watch` | AirPlay plays every time; the watcher holds no UDP port from 6001 to 6010 | Covers KI-010 |
 | Long AirPlay session | Play for more than 6 minutes | `PowerState` stays 2, LEDs stay on | Covers the 300 s standby timer |
 | Raumfeld/TuneIn → AirPlay | Start any stock stream, then AirPlay | App-visible stock transport stops; AirPlay plays | Pause and restart stock source |
 | AirPlay → Raumfeld | Play then pause AirPlay; start stock source without disconnecting sender | Stock source plays | Resume AirPlay and verify takeover |

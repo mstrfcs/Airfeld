@@ -128,6 +128,35 @@ not certainty.
 - When AirPlay interrupts a Raumfeld radio stream, audio switches correctly but
   the app keeps showing the stream as active. The log showed no successful `Stop`.
 
+## KI-010 — AirPlay fails after several standby cycles
+
+- **Status:** Cause confirmed and fix installed on the device (2027-01-02,
+  firmware 2.21.0); a full standby and wake-up cycle with the fix is **not yet
+  observed**
+- **Severity:** High; no AirPlay until a reboot
+- **Symptom:** Shairport exits with `Could not bind a UDP port` after AirPlay
+  and standby have alternated several times without a reboot.
+- **Mechanism:** Each playback needs three UDP ports from a range of ten
+  (6001 to 6010). Shairport starts `switch-audio` with these sockets still open,
+  and the watcher inherits them. The watcher stops Shairport in standby and
+  starts it again on wake-up, which passes the old sockets on to the new
+  process. Three more ports stay occupied per cycle, so after three cycles only
+  one is left.
+- **Fix:** `switch-audio` closes all inherited sockets when it starts. The same
+  change is in `alternatives/`, where the watcher also restarts Shairport.
+- **Device evidence:** At the failure, the watcher and a leftover
+  `avahi-publish-s` of Shairport held ports 6001 to 6009. With the fix, after
+  two playbacks, the watcher held no port and all ten were free. The inheritance
+  was also reproduced on a PC; the three-cycle sequence is inferred. No raw log
+  is retained.
+- **Updating an installation:** Back up and replace
+  `/opt/shairport-sync/switch-audio`, then reboot. A watcher that is already
+  running keeps its ports until it ends.
+- **Shell:** Closing descriptors above 9 this way works in the firmware's
+  BusyBox `sh`, but not in `dash`.
+- **Resolution criteria:** The repeated standby case in
+  [TESTING.md](TESTING.md) passes on the device.
+
 ## KI-006 — Best-effort release failure
 
 - **Status:** Obsolete; `release` no longer calls `GrantResources` (see KI-001).
